@@ -13,19 +13,19 @@ website:
       - index.qmd
       - section: "Day 1: Introduction"
         contents:
-          - text: "Lecture Notes"
+          - text: "Notes"
             href: lectures/day1.qmd
           - text: "Slides"
             href: slides/day1-slides.html
       - section: "Day 2: Dynamics"
         contents:
-          - text: "Lecture Notes"
+          - text: "Notes"
             href: lectures/day2.qmd
           - text: "Slides"
             href: slides/day2-slides.html
       - section: "Day 3: Tilings"
         contents:
-          - text: "Lecture Notes"
+          - text:  "Notes"
             href: lectures/day3.qmd
           - text: "Slides"
             href: slides/day3-slides.html
