@@ -392,17 +392,17 @@ A torus is the surface you get by revolving a circle around an axis — a donut 
 
 <!-- TODO: figure showing torus with R and r labeled -->
 
-The implicit equation for a torus centered at the origin with the axis along $Y$ is:
+The implicit equation for a torus centered at the origin with the axis along $Z$ is:
 
-$$\left(\sqrt{x^2 + z^2} - R\right)^2 + y^2 = r^2$$
+$$\left(\sqrt{x^2 + y^2} - R\right)^2 + z^2 = r^2$$
 
-The inner square root computes the distance from the Y-axis; subtracting $R$ gives the distance from the "core circle" of the torus; that quantity squared plus $y^2$ equals $r^2$ defines a tube of radius $r$ around that core.
+The inner square root computes the distance from the Z-axis; subtracting $R$ gives the distance from the "core circle" of the torus; that quantity squared plus $z^2$ equals $r^2$ defines a tube of radius $r$ around that core.
 
 ### Ray-Torus Intersection
 
 To find where a ray hits this surface, we substitute $\mathbf{p} = \mathbf{o} + t\mathbf{d}$ as before. The square root makes this awkward, so we first isolate and square it:
 
-$$\sqrt{x^2 + z^2} = R \pm \sqrt{r^2 - y^2}$$
+$$\sqrt{x^2 + y^2} = R \pm \sqrt{r^2 - z^2}$$
 
 After substituting the ray equation and squaring twice to eliminate the radicals, we get a **quartic polynomial** in $t$:
 
@@ -993,11 +993,11 @@ These exercises verify your understanding of the core concepts. Each one should 
 
 **Checkpoint 1: Move the Sphere**
 
-In the raymarched sphere demo (A10), the sphere is centered at `vec3(0.0, 0.0, -3.0)`. Move it to the right by changing the center to `vec3(1.0, 0.0, -3.0)`. Then try moving it up, down, closer, farther. What happens if you move it behind the camera (positive z)?
+In the raymarched sphere demo, the sphere is centered at `vec3(0.0, 0.0, -3.0)`. Move it to the right by changing the center to `vec3(1.0, 0.0, -3.0)`. Then try moving it up, down, closer, farther. What happens if you move it behind the camera (positive z)?
 
 **Checkpoint 2: Torus Proportions**
 
-In the raymarched torus demo (A11), the torus has major radius 1.0 and minor radius 0.4. Try:
+In the raymarched torus demo, the torus has major radius 1.0 and minor radius 0.4. Try:
 
 - A thin ring: `vec2(1.0, 0.1)`
 - A fat donut: `vec2(1.0, 0.8)`
@@ -1007,7 +1007,7 @@ What happens when the minor radius exceeds the major radius?
 
 **Checkpoint 3: Add an Object**
 
-In the multi-object scene (A12), add a second sphere on the right side of the scene. You'll need to:
+In the multi-object scene, add a second sphere on the right side of the scene. You'll need to:
 
 1. Add the SDF evaluation
 2. Check if it's the closest surface
@@ -1016,7 +1016,7 @@ In the multi-object scene (A12), add a second sphere on the right side of the sc
 
 **Checkpoint 4: Change the Palette**
 
-In the multi-object scene (A12), change the color scheme. Try:
+In the multi-object scene, change the color scheme. Try:
 
 - A sunset palette: orange sphere, pink torus, dark purple ground
 - A nature palette: green sphere, brown torus, tan ground
@@ -1168,6 +1168,43 @@ Extend this:
 - Try `abs(normal)` instead — what changes?
 - Use only one component: `vec3(normal.y * 0.5 + 0.5)` for a height-based coloring
 - Animate: blend between normal coloring and your regular material colors
+
+**Exploration 7: Step Count Visualization**
+
+How hard is your raymarcher working? Visualizing the number of steps taken reveals which parts of the scene are expensive to render.
+
+Modify `raymarch` to output the step count:
+
+```glsl
+float raymarch(Ray ray, out int steps) {
+    float t = 0.0;
+    
+    for (int i = 0; i < 100; i++) {
+        steps = i;
+        vec3 p = ray.origin + t * ray.dir;
+        float d = sceneSDF(p);
+        
+        if (d < 0.001) return t;
+        t += d;
+        if (t > 100.0) return -1.0;
+    }
+    
+    steps = 100;
+    return -1.0;
+}
+```
+
+Then visualize the step count as a grayscale intensity:
+
+```glsl
+int steps;
+float t = raymarch(ray, steps);
+vec3 color = vec3(float(steps) / 100.0);  // Black = few steps, white = many
+```
+
+Dark regions converge quickly; bright regions take many steps. You'll typically see bright halos around object edges (where rays graze the surface) and near complex geometry.
+
+This is invaluable for debugging performance. If your shader runs slowly, this visualization shows you where the raymarcher is struggling.
 
 
 ### Challenges
@@ -1363,13 +1400,19 @@ This gives us the **distance estimate**:
 
 $$d \approx \frac{|f(\mathbf{p})|}{|\nabla f(\mathbf{p})|}$$
 
-This isn't a true SDF — it can overestimate or underestimate — but it's good enough for raymarching if we're conservative. In practice, we often scale it down slightly:
+This isn't a true SDF — it can overestimate or underestimate — but it's good enough for raymarching if we're conservative. In practice, we scale it down to avoid overstepping:
 
 ```glsl
 float estimateDistance(vec3 p) {
     float f = polynomial(p);
     vec3 grad = gradient(p);
-    return 0.5 * abs(f) / length(grad);  // Factor of 0.5 for safety
+    float gradLen = length(grad);
+    
+    // The ratio |f|/|∇f| approximates distance to the zero set.
+    // We scale by 0.5 (or less) because this estimate can overshoot,
+    // especially for high-degree polynomials where the gradient changes rapidly.
+    // We also clamp gradLen to avoid division by zero near singular points.
+    return 0.5 * abs(f) / max(gradLen, 0.001);
 }
 ```
 
@@ -1526,17 +1569,48 @@ float heartSurface(vec3 p) {
 
 #### Your Task
 
-Build a beautiful scene featuring an algebraic variety. Your shader should:
+Build a beautiful scene featuring an algebraic variety. Work through these steps:
 
-1. Implement distance estimation for at least one variety
-2. Use a bounding volume for efficiency
-3. Include proper lighting with surface normals
+**Step 1: Basic Rendering**
 
-Beyond that, get creative! Some ideas:
+Get any variety rendering with flat color. Start with the Barth sextic or pick one from the gallery. You'll need:
+
+- The polynomial function
+- The gradient function (use finite differences)
+- The distance estimator
+- Basic raymarching
+
+At this stage, just return a solid color when you hit the surface. Make sure the shape looks right before adding complexity.
+
+**Step 2: Bounding Volume**
+
+Add a bounding sphere to skip expensive polynomial evaluation when far from the surface. This is the optimization pattern from the `sceneSDF` example above. You should see a noticeable performance improvement.
+
+**Step 3: Lighting**
+
+Add diffuse lighting using the gradient as the surface normal. Remember to normalize the gradient and potentially flip it if it points away from the camera:
+
+```glsl
+vec3 normal = normalize(gradient(hitPoint));
+if (dot(normal, ray.dir) > 0.0) normal = -normal;
+```
+
+**Step 4: Environment**
+
+Add a floor plane and optionally a back wall to ground the variety in a scene. Use the material ID pattern from the multi-object scene to give each surface its own color.
+
+**Step 5: Polish**
+
+Now make it beautiful:
+
+- Add multiple colored lights (warm key light, cool fill light, rim light)
+- Add shadows from the key light using the `hardShadow` function
+- Apply gamma correction: `color = pow(color, vec3(0.4545))`
+- Make the variety rotate with `iTime`
+
+Beyond that, get creative:
 
 - Add a reflective floor beneath the variety
-- Use multiple colored lights
 - Add fog for atmosphere
-- Make the variety rotate slowly
 - Try different varieties and find your favorite
 - Combine multiple varieties in one scene

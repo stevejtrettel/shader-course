@@ -1,49 +1,543 @@
 ---
 title: "Day 1"
+subtitle: "Introduction to Shaders"
+author: "Steve Trettel"
 format: revealjs
 ---
 
-# Day 1: Introduction to Shaders
+# By the end of today...
 
-## What is a Shader?
+## {background-color="#f8f8f8"}
 
-A shader is a program that runs on the GPU.
+{{< shader-demo day1/elliptic-family >}}
 
-- Executes **in parallel** for every pixel
-- Takes coordinates as input
-- Outputs a color
-- Incredibly fast for mathematical visualization
+::: {.notes}
+A family of elliptic curves computed in real time—every pixel evaluated independently on the GPU.
+:::
 
-## The Basic Setup
 
-Every fragment shader has this structure:
+# What is a Shader?
 
-```glsl
-void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-    // Normalize coordinates to [0, 1]
-    vec2 uv = fragCoord / iResolution.xy;
+## The Mathematical View
 
-    // Output a color (RGBA)
-    fragColor = vec4(uv.x, uv.y, 0.0, 1.0);
+An **image** is a function:
+
+$$f : S \subset \mathbb{R}^2 \longrightarrow \mathcal{C}$$
+
+. . .
+
+A **screen** discretizes this:
+
+$$f : \{0, \ldots, X-1\} \times \{0, \ldots, Y-1\} \longrightarrow [0,1]^3$$
+
+$$(i, j) \mapsto (r, g, b)$$
+
+## A Shader is This Function
+
+You write a function:
+
+- **Input:** pixel coordinates $(i, j)$
+- **Output:** color $(r, g, b, a)$
+
+. . .
+
+The GPU evaluates it at every pixel, simultaneously.
+
+## Parallelism
+
+A 1920×1080 display: **2 million pixels**
+
+At 60 fps: **120 million evaluations per second**
+
+. . .
+
+GPUs have thousands of cores running your function in parallel.
+
+. . .
+
+**The constraint:** each pixel is independent—no communication between pixels.
+
+## Why Shadertoy?
+
+Shader programming normally requires:
+
+- OpenGL contexts
+- Buffer management  
+- Compilation pipelines
+- Render loops
+
+. . .
+
+[Shadertoy](https://www.shadertoy.com) abstracts all of this.
+
+Write one function → see results.
+
+
+# First Shaders
+
+## The `mainImage` Function
+
+```{.glsl}
+void mainImage(out vec4 fragColor, in vec2 fragCoord)
+{
+    // your code here
 }
 ```
 
-## Your First Shader
+. . .
 
-Let's start with the simplest possible shader - solid red:
+- `fragCoord` — pixel coordinates (input)
+- `fragColor` — RGBA color (output)
+
+Called once per pixel, every frame.
+
+## Hello World: Solid Red
+
+```{.glsl}
+void mainImage(out vec4 fragColor, in vec2 fragCoord)
+{
+    fragColor = vec4(1.0, 0.0, 0.0, 1.0);
+}
+```
 
 {{< shader-demo day1/red >}}
 
-## Implicit Curves
+## GLSL Syntax: The Essentials
 
-We can draw curves using **signed distance functions**.
+**Floats need decimals:**
 
-A circle of radius $r$ centered at the origin:
+```{.glsl}
+1.0    // ✓ float
+1      // ✗ integer (different type!)
+```
 
-$$d(x, y) = \sqrt{x^2 + y^2} - r$$
+. . .
+
+**Vector types:**
+
+```{.glsl}
+vec2 p = vec2(3.0, 4.0);
+vec3 color = vec3(1.0, 0.5, 0.0);
+vec4 rgba = vec4(1.0, 0.0, 0.0, 1.0);
+```
+
+## GLSL Syntax: Operations
+
+**Component-wise arithmetic:**
+
+```{.glsl}
+vec2(1.0, 2.0) + vec2(3.0, 4.0)  // → vec2(4.0, 6.0)
+2.0 * vec2(1.0, 3.0)             // → vec2(2.0, 6.0)
+```
+
+. . .
+
+**Accessing components:**
+
+```{.glsl}
+vec2 p = vec2(3.0, 4.0);
+p.x   // 3.0
+p.y   // 4.0
+```
+
+For colors: `.r`, `.g`, `.b`, `.a` are synonyms.
+
+## GLSL Syntax: Functions
+
+Standard math functions work as expected:
+
+```{.glsl}
+sin, cos, abs, min, max, sqrt, pow, exp, log
+```
+
+. . .
+
+They apply component-wise to vectors:
+
+```{.glsl}
+sin(vec2(0.0, 3.14159))  // → vec2(0.0, ~0.0)
+```
+
+## Uniforms: Global Inputs
+
+Values constant across all pixels:
+
+| Uniform | Type | Description |
+|---------|------|-------------|
+| `iResolution` | `vec3` | `(width, height, aspect)` |
+| `iTime` | `float` | Seconds since start |
+| `iMouse` | `vec4` | Mouse position & click |
+
+## Animation with `iTime`
+
+```{.glsl}
+void mainImage(out vec4 fragColor, in vec2 fragCoord)
+{
+    float r = 0.5 + 0.5 * sin(iTime);
+    fragColor = vec4(r, 0.0, 0.0, 1.0);
+}
+```
+
+{{< shader-demo day1/red-pulsing >}}
+
+
+# Coordinate Systems
+
+## Pixel Coordinates
+
+`fragCoord` gives raw pixel position:
+
+- Origin at **bottom-left**
+- `x` increases right, `y` increases up
+- Range: $(0, 0)$ to $(X, Y)$
+
+. . .
+
+This is inconvenient for mathematics.
+
+## Step 1: Normalize to $[0,1]^2$
+
+```{.glsl}
+vec2 uv = fragCoord / iResolution.xy;
+```
+
+{{< shader-demo day1/coordinates >}}
+
+## Step 2: Center the Origin
+
+```{.glsl}
+uv = uv - vec2(0.5, 0.5);
+```
+
+Now: $(-0.5, -0.5)$ to $(0.5, 0.5)$
+
+Origin at screen center.
+
+## Step 3: Aspect Ratio Correction
+
+Without correction, circles become ellipses.
+
+. . .
+
+```{.glsl}
+uv.x *= iResolution.x / iResolution.y;
+```
+
+Now shapes are undistorted.
+
+## Step 4: Scale
+
+```{.glsl}
+vec2 p = uv * 4.0;
+```
+
+Range roughly $-2$ to $2$ — convenient for math.
+
+## The Standard Boilerplate
+
+```{.glsl}
+vec2 uv = fragCoord / iResolution.xy;   // normalize
+uv = uv - vec2(0.5, 0.5);               // center
+uv.x *= iResolution.x / iResolution.y;  // aspect
+vec2 p = uv * 4.0;                      // scale
+```
+
+We'll use this in every shader.
+
+
+# Drawing with Distance
+
+## The Idea
+
+To draw a shape:
+
+- For each pixel, ask: **inside or outside?**
+- Color differently based on the answer
+
+. . .
+
+The boundary is where we switch.
+
+## Half-Planes
+
+```{.glsl}
+float L = p.y;
+
+vec3 color;
+if (L < 0.0) {
+    color = vec3(1.0, 0.0, 0.0);  // red below
+} else {
+    color = vec3(0.0, 0.0, 1.0);  // blue above
+}
+```
+
+{{< shader-demo day1/half-plane >}}
+
+## Circles via Distance
+
+The distance from the origin: $d(p) = |p|$
+
+. . .
+
+Define: $f(p) = |p| - r$
+
+- Negative inside the circle
+- Positive outside
+- Zero on the circle
+
+## Drawing a Filled Circle
+
+```{.glsl}
+float d = length(p);
+float r = 1.0;
+float f = d - r;
+
+vec3 color;
+if (f < 0.0) {
+    color = vec3(1.0, 1.0, 0.0);  // inside
+} else {
+    color = vec3(0.1, 0.1, 0.3);  // outside
+}
+```
 
 {{< shader-demo day1/circle >}}
 
-## The Circle Shader Code
+## Drawing a Ring
 
-{{< shader-code day1/circle >}}
+For just the boundary, threshold on $|f|$:
+
+```{.glsl}
+float f = abs(length(p) - r) - thickness;
+
+if (f < 0.0) {
+    // on the ring
+}
+```
+
+{{< shader-demo day1/circle-ring >}}
+
+
+# Implicit Curves
+
+## Any Equation $F(x,y) = 0$
+
+The same idea works for any implicit curve.
+
+. . .
+
+**Parabola:** $F(x,y) = y - x^2$
+
+```{.glsl}
+float F = p.y - p.x * p.x;
+
+if (abs(F) < 0.1) {
+    // on the curve
+}
+```
+
+## {background-color="#f8f8f8"}
+
+{{< shader-demo day1/parabola >}}
+
+## The Thickness Problem
+
+Look carefully at the parabola.
+
+. . .
+
+The thickness isn't uniform:
+
+- Thin where the curve is steep
+- Thick where it's flat
+
+## Why This Happens
+
+$|F| < \varepsilon$ captures points within $\varepsilon$ **in the $F$ direction**.
+
+. . .
+
+But $F$ doesn't measure distance to the curve!
+
+. . .
+
+- Where $|\nabla F|$ is large → band is narrow
+- Where $|\nabla F|$ is small → band is wide
+- Where $\nabla F = 0$ → band is infinite
+
+## Example: The Lemniscate
+
+$(x^2 + y^2)^2 = a^2(x^2 - y^2)$
+
+{{< shader-demo day1/lemniscate-naive >}}
+
+Notice the blowup at the singular point.
+
+## Why Circles Worked
+
+For the circle, $f(p) = |p| - r$ is the **signed distance function**.
+
+. . .
+
+Key property: $|\nabla d| = 1$ everywhere.
+
+So $|f| < \varepsilon$ really does capture points within distance $\varepsilon$.
+
+## The Fix: Gradient Correction
+
+Instead of $|F| < \varepsilon$, use:
+
+$$\frac{|F|}{|\nabla F|} < \varepsilon$$
+
+. . .
+
+This approximates the signed distance to the curve.
+
+## Computing the Gradient
+
+For the lemniscate $F = (x^2+y^2)^2 - a^2(x^2-y^2)$:
+
+$$\nabla F = \begin{pmatrix} 4x(x^2+y^2) - 2a^2 x \\ 4y(x^2+y^2) + 2a^2 y \end{pmatrix}$$
+
+## {background-color="#f8f8f8"}
+
+```{.glsl}
+float F = r2 * r2 - a * a * (p.x * p.x - p.y * p.y);
+
+vec2 grad = vec2(
+    4.0 * p.x * r2 - 2.0 * a * a * p.x,
+    4.0 * p.y * r2 + 2.0 * a * a * p.y
+);
+
+float dist = abs(F) / max(length(grad), 0.01);
+```
+
+{{< shader-demo day1/lemniscate-gradient >}}
+
+## Animated Families
+
+The lemniscate is part of the **Cassini ovals**:
+
+$$(x^2 + y^2)^2 - 2c^2(x^2 - y^2) = a^4 - c^4$$
+
+{{< shader-demo day1/lemniscate-animated >}}
+
+
+# Interactivity
+
+## The `iMouse` Uniform
+
+`iMouse` is a `vec4`:
+
+- `iMouse.xy` — current position (pixels)
+- `iMouse.zw` — last click position
+
+. . .
+
+Normalize it the same way as `fragCoord`.
+
+## Circle Following Mouse
+
+```{.glsl}
+vec2 p = normalize_coord(fragCoord);
+vec2 mouse = normalize_coord(iMouse.xy);
+
+float d = length(p - mouse);
+```
+
+{{< shader-demo day1/circle-mouse >}}
+
+## Writing Helper Functions
+
+We normalized coordinates twice—time for a function:
+
+```{.glsl}
+vec2 normalize_coord(vec2 coord) {
+    vec2 uv = coord / iResolution.xy;
+    uv = uv - vec2(0.5, 0.5);
+    uv.x *= iResolution.x / iResolution.y;
+    return uv * 4.0;
+}
+```
+
+## Mouse as Parameter
+
+The mouse can control any parameter, not just position.
+
+. . .
+
+Map `iMouse.x` to a parameter range:
+
+```{.glsl}
+float c = mix(-2.0, 2.0, iMouse.x / iResolution.x);
+```
+
+## Folium of Descartes
+
+$x^3 + y^3 = 3axy$
+
+{{< shader-demo day1/folium-mouse >}}
+
+Drag to sweep through level sets.
+
+
+# What We Learned
+
+## Today's Tools
+
+1. **Shaders** = functions from coordinates to colors
+2. **Coordinate transforms** for mathematical convenience
+3. **Distance functions** for drawing shapes
+4. **Implicit curves** via $|F| < \varepsilon$
+5. **Gradient correction** for uniform thickness
+6. **Interactivity** with `iMouse` and `iTime`
+
+## Tomorrow
+
+**Complex dynamics**
+
+- Julia sets and the Mandelbrot set
+- Escape-time algorithms
+- Coloring techniques
+- Grid layouts for parameter exploration
+
+
+# Exercises
+
+## Checkpoints
+
+Quick verification exercises:
+
+- **C1.** Solid colors: green, cyan, your choice
+- **C2.** Vertical split instead of horizontal
+- **C3.** Circle centered at $(1, 1)$
+- **C4.** Pulsing circle radius
+- **C5.** Ring with varying thickness
+
+## Explorations
+
+Open-ended extensions:
+
+- **E1.** Concentric rings with alternating colors
+- **E2.** Moon orbiting Earth orbiting Sun
+- **E3.** Your favorite implicit curve
+- **E4.** Mouse-controlled curve explorer
+- **E5.** Two overlapping circles (Venn diagram)
+
+## Challenges
+
+For those who want more:
+
+- **H1.** Parabola graphing calculator with roots
+- **H2.** Elliptic curve explorer with discriminant
+- **H3.** True signed distance functions
+- **H4.** Smooth blending of distance fields
+- **H5.** Circle inversion transformations
+
+## Projects
+
+Extended work for experienced shader programmers:
+
+- **Grid patterns** with modular arithmetic
+- **Fourier epicycles** visualization
+
+See the notes for full details.

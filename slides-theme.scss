@@ -1,0 +1,149 @@
+/*-- scss:defaults --*/
+
+// Fonts
+$font-family-sans-serif: "Source Sans Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+$font-family-monospace: "Fira Code", "Source Code Pro", Consolas, monospace;
+$presentation-font-size-root: 42px;
+$presentation-h1-font-size: 1.8em;
+$presentation-h2-font-size: 1.4em;
+
+// Colors - clean light theme
+$body-bg: #ffffff;
+$body-color: #2d2d2d;
+$link-color: #2563eb;
+$selection-bg: #fef3c7;
+
+// Code blocks
+$code-bg: #f8f9fa;
+$code-color: #1a1a1a;
+
+/*-- scss:rules --*/
+
+// Clean, readable body text
+.reveal {
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+// Headings
+.reveal h1, .reveal h2, .reveal h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #1a1a1a;
+}
+
+.reveal h1 {
+  border-bottom: 3px solid #3b82f6;
+  padding-bottom: 0.3em;
+  margin-bottom: 0.8em;
+}
+
+// Section title slides (single h1)
+.reveal section.title-slide h1,
+.reveal section > h1:only-child {
+  font-size: 2.2em;
+  text-align: center;
+  border-bottom: none;
+  margin-top: 1.5em;
+}
+
+// Code styling
+.reveal pre {
+  font-size: 0.75em;
+  line-height: 1.4;
+  background: #f8f9fa;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 1em;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.reveal code {
+  font-family: $font-family-monospace;
+  background: #f3f4f6;
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+.reveal pre code {
+  background: transparent;
+  padding: 0;
+}
+
+// GLSL syntax highlighting tweaks
+.reveal .sourceCode .kw { color: #7c3aed; font-weight: 500; } // keywords
+.reveal .sourceCode .dt { color: #0891b2; } // data types
+.reveal .sourceCode .dv { color: #c2410c; } // numbers
+.reveal .sourceCode .fl { color: #c2410c; } // floats
+.reveal .sourceCode .st { color: #16a34a; } // strings
+.reveal .sourceCode .co { color: #6b7280; font-style: italic; } // comments
+.reveal .sourceCode .fu { color: #2563eb; } // functions
+.reveal .sourceCode .op { color: #4b5563; } // operators
+
+// Tables
+.reveal table {
+  font-size: 0.8em;
+  border-collapse: collapse;
+  margin: 1em auto;
+}
+
+.reveal table th {
+  background: #f3f4f6;
+  font-weight: 600;
+  padding: 0.6em 1em;
+  border-bottom: 2px solid #d1d5db;
+}
+
+.reveal table td {
+  padding: 0.5em 1em;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+// Math
+.reveal .math {
+  color: #1e40af;
+}
+
+// Lists - tighter spacing
+.reveal ul, .reveal ol {
+  margin-left: 1em;
+}
+
+.reveal li {
+  margin-bottom: 0.4em;
+}
+
+// Fragments (incremental reveals) - subtle fade
+.reveal .fragment {
+  transition: opacity 0.2s ease;
+}
+
+// Speaker notes indicator
+.reveal .slide-number {
+  font-family: $font-family-sans-serif;
+  font-size: 0.5em;
+  color: #9ca3af;
+}
+
+// Shader demo containers - give them room
+.reveal .shader-demo {
+  margin: 0.5em auto;
+  max-width: 90%;
+}
+
+// Checkmark and X for syntax examples
+.reveal .sourceCode + p code {
+  font-size: 0.85em;
+}
+
+// Background slides
+.reveal section[data-background-color="#f8f8f8"] {
+  // Slightly off-white for demo-heavy slides
+}
+
+// Notes styling (for presenter view)
+.reveal aside.notes {
+  font-size: 0.7em;
+  color: #6b7280;
+}

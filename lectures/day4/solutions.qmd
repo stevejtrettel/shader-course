@@ -1427,6 +1427,81 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 ```
 
 
+### Exploration 7: Step Count Visualization
+
+```glsl
+struct Ray {
+    vec3 origin;
+    vec3 dir;
+};
+
+Ray generateRay(vec2 fragCoord) {
+    vec2 uv = (fragCoord / iResolution.xy) * 2.0 - 1.0;
+    uv.x *= iResolution.x / iResolution.y;
+    
+    float fov = 90.0;
+    float f = 1.0 / tan(radians(fov) / 2.0);
+    
+    Ray ray;
+    ray.origin = vec3(0.0);
+    ray.dir = normalize(vec3(uv, -f));
+    return ray;
+}
+
+float sdSphere(vec3 p, vec3 center, float radius) {
+    return length(p - center) - radius;
+}
+
+float sdTorus(vec3 p, vec2 tor) {
+    vec2 q = vec2(length(p.xy) - tor.x, p.z);
+    return length(q) - tor.y;
+}
+
+float sdPlane(vec3 p, float height) {
+    return p.y - height;
+}
+
+float sceneSDF(vec3 p) {
+    float sphere = sdSphere(p, vec3(-1.5, 0.0, 0.0), 1.0);
+    float torus = sdTorus(p - vec3(1.5, 0.0, 0.0), vec2(1.0, 0.4));
+    float ground = sdPlane(p, -1.0);
+    return min(sphere, min(torus, ground));
+}
+
+// Modified raymarch that outputs step count
+float raymarch(Ray ray, out int steps) {
+    float t = 0.0;
+    
+    for (int i = 0; i < 100; i++) {
+        steps = i;
+        vec3 p = ray.origin + t * ray.dir;
+        float d = sceneSDF(p);
+        
+        if (d < 0.001) return t;
+        t += d;
+        if (t > 100.0) return -1.0;
+    }
+    
+    steps = 100;
+    return -1.0;
+}
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    Ray ray = generateRay(fragCoord);
+    ray.origin.z += 5.0;
+    ray.origin.y += 1.0;
+    
+    int steps;
+    float t = raymarch(ray, steps);
+    
+    // Visualize step count: black = few steps, white = many
+    vec3 color = vec3(float(steps) / 100.0);
+    
+    fragColor = vec4(color, 1.0);
+}
+```
+
+
 ## Challenge Solutions
 
 ### Challenge 1: CSG Operations (Coffee Cup)
@@ -2251,9 +2326,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
 ## Project Solutions
 
-### Project Step 1: Basic Barth Sextic
+### Project Step 1: Basic Rendering
 
-Just the variety with distance estimation, no bounding volume yet.
+Get the variety rendering with flat color. Uses distance estimation but no bounding volume yet.
 
 ```glsl
 struct Ray {
@@ -2347,9 +2422,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 ```
 
 
-### Project Step 2: With Bounding Sphere
+### Project Step 2: Bounding Volume
 
-Add a bounding sphere for efficiency.
+Add a bounding sphere to skip expensive polynomial evaluation when far from the surface.
 
 ```glsl
 struct Ray {
@@ -2451,9 +2526,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 ```
 
 
-### Project Step 3: With Floor, Wall, and Specular
+### Project Step 3: Lighting
 
-Add a floor, back wall, and specular highlights.
+Add diffuse lighting using the gradient as the surface normal, plus a floor and wall.
 
 ```glsl
 struct Ray {
@@ -2609,9 +2684,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 ```
 
 
-### Project Step 4: Final Scene with Rotation and Multi-Colored Lights
+### Project Step 4: Environment
 
-The complete scene with rotation and beautiful lighting.
+Add floor plane, back wall, and multiple colored lights with rotation.
 
 ```glsl
 struct Ray {
@@ -2798,9 +2873,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 ```
 
 
-### Project Step 5: Final Scene with Shadows
+### Project Step 5: Polish
 
-Adding shadows to the rotating scene.
+Final scene with shadows and gamma correction.
 
 ```glsl
 struct Ray {

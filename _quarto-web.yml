@@ -13,36 +13,28 @@ website:
       - index.qmd
       - section: "Day 1: Introduction"
         contents:
-          - text: "Lecture Notes"
+          - text: "Notes"
             href: lectures/day1/notes.qmd
           - text: "Slides"
             href: lectures/day1/slides.html
-          - text: "Shader Code"
-            href: lectures/day1/shaders.qmd
       - section: "Day 2: Dynamics"
         contents:
-          - text: "Lecture Notes"
+          - text: "Notes"
             href: lectures/day2/notes.qmd
           - text: "Slides"
             href: lectures/day2/slides.html
-          - text: "Shader Code"
-            href: lectures/day2/shaders.qmd
       - section: "Day 3: Tilings"
         contents:
-          - text: "Lecture Notes"
+          - text: "Notes"
             href: lectures/day3/notes.qmd
           - text: "Slides"
             href: lectures/day3/slides.html
-          - text: "Shader Code"
-            href: lectures/day3/shaders.qmd
-      - section: "Day 4: Ray Marching"
+      - section: "Day 4: Rendering"
         contents:
-          - text: "Lecture Notes"
+          - text: "Notes"
             href: lectures/day4/notes.qmd
           - text: "Slides"
             href: lectures/day4/slides.html
-          - text: "Shader Code"
-            href: lectures/day4/shaders.qmd
       - text: "Download PDF"
         href: GPU-Accelerated-Mathematical-Illustration.pdf
 
@@ -59,3 +51,12 @@ format:
     number-depth: 2
     link-external-newwindow: true
     smooth-scroll: true
+
+  revealjs:
+    theme: [default, slides-theme.scss]
+    code-line-numbers: false
+    highlight-style: github
+    slide-number: true
+    transition: none
+    width: 1600
+    height: 900

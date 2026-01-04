@@ -1105,9 +1105,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 ```
 
 
-## A13. barth-sextic-final
+## A14. step-count-visualization
 
-The hero shader for the overview - Barth sextic with full scene.
+Diagnostic shader showing raymarching step count. Useful for debugging performance.
 
 ```glsl
 struct Ray {
@@ -1128,6 +1128,112 @@ Ray generateRay(vec2 fragCoord) {
     return ray;
 }
 
+float sdSphere(vec3 p, vec3 center, float radius) {
+    return length(p - center) - radius;
+}
+
+float sdTorus(vec3 p, vec2 tor) {
+    vec2 q = vec2(length(p.xy) - tor.x, p.z);
+    return length(q) - tor.y;
+}
+
+float sdPlane(vec3 p, float height) {
+    return p.y - height;
+}
+
+float sceneSDF(vec3 p) {
+    float sphere = sdSphere(p, vec3(-1.5, 0.0, 0.0), 1.0);
+    float torus = sdTorus(p - vec3(1.5, 0.0, 0.0), vec2(1.0, 0.4));
+    float ground = sdPlane(p, -1.0);
+    return min(sphere, min(torus, ground));
+}
+
+// Modified raymarch that outputs step count
+float raymarch(Ray ray, out int steps) {
+    float t = 0.0;
+    
+    for (int i = 0; i < 100; i++) {
+        steps = i;
+        vec3 p = ray.origin + t * ray.dir;
+        float d = sceneSDF(p);
+        
+        if (d < 0.001) return t;
+        t += d;
+        if (t > 100.0) return -1.0;
+    }
+    
+    steps = 100;
+    return -1.0;
+}
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    Ray ray = generateRay(fragCoord);
+    ray.origin.z += 5.0;
+    ray.origin.y += 1.0;
+    
+    int steps;
+    float t = raymarch(ray, steps);
+    
+    // Visualize step count: black = few steps, white = many
+    vec3 color = vec3(float(steps) / 100.0);
+    
+    fragColor = vec4(color, 1.0);
+}
+```
+
+
+## A13. barth-sextic-final
+
+The hero shader for the overview - Barth sextic with full scene.
+
+```glsl
+struct Ray {
+    vec3 origin;
+    vec3 dir;
+};
+
+// ============================================================
+// Constants
+// ============================================================
+
+// Golden ratio - appears throughout the Barth sextic's icosahedral symmetry
+const float PHI = 1.618033988749895;  // (1 + sqrt(5)) / 2
+const float PHI2 = PHI * PHI;
+
+// Raymarching parameters
+const int MAX_STEPS = 200;
+const float MAX_DIST = 50.0;
+const float HIT_THRESHOLD = 0.0005;
+
+// Distance estimation - scale factor < 1 to avoid overstepping
+// Lower values are safer but slower; 0.3 works well for degree-6 surfaces
+const float DIST_SCALE = 0.3;
+
+// Shadow parameters
+const float SHADOW_START = 0.02;   // Offset to avoid self-intersection
+const float SHADOW_THRESHOLD = 0.001;
+
+// ============================================================
+// Camera
+// ============================================================
+
+Ray generateRay(vec2 fragCoord) {
+    vec2 uv = (fragCoord / iResolution.xy) * 2.0 - 1.0;
+    uv.x *= iResolution.x / iResolution.y;
+    
+    float fov = 90.0;
+    float f = 1.0 / tan(radians(fov) / 2.0);
+    
+    Ray ray;
+    ray.origin = vec3(0.0);
+    ray.dir = normalize(vec3(uv, -f));
+    return ray;
+}
+
+// ============================================================
+// Transforms
+// ============================================================
+
 mat3 rotateY(float angle) {
     float c = cos(angle);
     float s = sin(angle);
@@ -1138,21 +1244,23 @@ mat3 rotateY(float angle) {
     );
 }
 
+// ============================================================
+// Barth Sextic - degree 6 surface with 50 singular points
+// ============================================================
+
 float barthSextic(vec3 p) {
-    // Apply rotation
+    // Rotate the point (equivalent to rotating the surface)
     p = rotateY(iTime * 0.3) * p;
-    
-    float phi = (1.0 + sqrt(5.0)) / 2.0;
-    float phi2 = phi * phi;
     
     float x2 = p.x * p.x;
     float y2 = p.y * p.y;
     float z2 = p.z * p.z;
     
-    float a = (phi2 * x2 - y2) * (phi2 * y2 - z2) * (phi2 * z2 - x2);
+    // The Barth sextic equation uses the golden ratio throughout
+    float a = (PHI2 * x2 - y2) * (PHI2 * y2 - z2) * (PHI2 * z2 - x2);
     float b = (x2 + y2 + z2 - 1.0);
     
-    return 4.0 * a - (1.0 + 2.0 * phi) * b * b;
+    return 4.0 * a - (1.0 + 2.0 * PHI) * b * b;
 }
 
 vec3 gradient(vec3 p) {
@@ -1168,10 +1276,17 @@ float varietyDistance(vec3 p) {
     float f = barthSextic(p);
     vec3 grad = gradient(p);
     float gradLen = length(grad);
-    return 0.3 * abs(f) / max(gradLen, 0.1);
+    
+    // Distance estimate: |f|/|∇f| approximates distance to zero set
+    // Clamp gradient to avoid division issues near singular points
+    return DIST_SCALE * abs(f) / max(gradLen, 0.1);
 }
 
-// 1 = variety, 2 = floor, 3 = wall
+// ============================================================
+// Scene
+// ============================================================
+
+// Material IDs: 1 = variety, 2 = floor, 3 = wall
 float materialID;
 
 float sceneSDF(vec3 p) {
@@ -1208,34 +1323,42 @@ float sceneSDF(vec3 p) {
     return d;
 }
 
+// ============================================================
+// Raymarching
+// ============================================================
+
 float raymarch(Ray ray) {
     float t = 0.0;
     
-    for (int i = 0; i < 200; i++) {
+    for (int i = 0; i < MAX_STEPS; i++) {
         vec3 p = ray.origin + t * ray.dir;
         float d = sceneSDF(p);
         
-        if (d < 0.0005) return t;
+        if (d < HIT_THRESHOLD) return t;
         t += d;
-        if (t > 50.0) return -1.0;
+        if (t > MAX_DIST) return -1.0;
     }
     
     return -1.0;
 }
 
-// Hard shadow - returns 0 if in shadow, 1 if lit
+// Returns 0 if in shadow, 1 if lit
 float hardShadow(vec3 origin, vec3 dir, float maxt) {
-    float t = 0.02;
+    float t = SHADOW_START;
     
     for (int i = 0; i < 64; i++) {
         float d = sceneSDF(origin + dir * t);
-        if (d < 0.001) return 0.0;
+        if (d < SHADOW_THRESHOLD) return 0.0;
         t += d;
         if (t > maxt) break;
     }
     
     return 1.0;
 }
+
+// ============================================================
+// Materials
+// ============================================================
 
 vec3 getMaterialColor(float id) {
     if (id < 1.5) return vec3(0.9, 0.4, 0.3);   // Variety: coral
@@ -1297,7 +1420,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         color += matColor * diff2 * lightColor2 + spec2 * lightColor2 * 0.2;
         color += matColor * diff3 * lightColor3;
         
-        // Gamma correction
+        // Gamma correction: convert linear RGB to sRGB (1/2.2 ≈ 0.4545)
         color = pow(color, vec3(0.4545));
     }
     else {
