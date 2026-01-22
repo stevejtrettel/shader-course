@@ -5,7 +5,7 @@ project:
     - demos/**
 
 website:
-  title: "GPU-Accelerated Mathematical Illustration: CIRM 2025"
+  title: "GPU-Accelerated Mathematical Illustration: CIRM 2026"
   navbar:
     left:
       - text: "← Back to Main Site"
