@@ -1,21 +1,27 @@
 /**
- * Build orchestrator: book.yml → parse → resolve → highlight → the site.
+ * Build orchestrator: book.yml → parse → resolve → highlight → the site,
+ * and on request the print edition.
  *
- *   node compiler/build.js
+ *   node compiler/build.js          the site → dist/
+ *   node compiler/build.js --pdf    the site, then stills + LaTeX + PDF
  *
  * Also importable: build() throws BuildError on content errors, so the dev
- * loop (site/dev.js) can keep a warm process and stay sub-second.
+ * loop (site/dev.js) can keep a warm process and stay sub-second. The dev
+ * loop never asks for the PDF: capture opens a browser and LaTeX takes a
+ * minute, neither of which belongs in a save-and-look cycle.
  *
  * Site output is dist/: the whole public face, pure static files — cover,
  * one page per chapter, the shader sources each page embeds, and assets.
  *
- * This book is web-only and its one kind of figure is a shader. The print
- * pipeline and the captured-figure system this compiler carries in its other
- * books (LaTeX, :::figure, :::demo) were stripped here rather than left
- * dormant: unreachable branches decay, and calc3 holds the master copy.
+ * The print edition is a second output of the same tree. A shader is this
+ * book's only kind of figure, and on paper it becomes a captured still
+ * (tools/capture.mjs); everything else the LaTeX emitter writes as a human
+ * would (compiler/emit-latex.js), against the hand-authored design in
+ * latex/preamble/. The PDF lands at latex/build/main.pdf and dist/book.pdf.
  */
 
-import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, copyFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import YAML from "yaml";
@@ -24,13 +30,16 @@ import { parseChapter } from "./parse.js";
 import { resolveBook, walk } from "./resolve.js";
 import { resolveShader } from "./shader-resolve.js";
 import { emitChapterFragment, emitInline } from "./emit-html.js";
+import { emitMain, emitChapter, stillId, texName } from "./emit-latex.js";
 import { initMath, saveMathCache, mathStylesheet } from "./math.js";
 import { initHighlight, highlightBook } from "./highlight.js";
-import { bookStats } from "./stats.js";
+import { bookStats, pdfPageCount } from "./stats.js";
+import { captureStills } from "../tools/capture.mjs";
 import { chapterPage, landingPage } from "../site/layout.js";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const DIST = path.join(ROOT, "dist");
+const TEX_OUT = path.join(ROOT, "latex", "build");
 
 export class BuildError extends Error {
   constructor(errors) {
@@ -39,7 +48,10 @@ export class BuildError extends Error {
   }
 }
 
-export async function build() {
+/** print.json is the capture harness's business and never ships with a page. */
+const notPrintSpec = (src) => path.basename(src) !== "print.json";
+
+export async function build({ pdf = false } = {}) {
   const t0 = performance.now();
 
   // --- load + parse --------------------------------------------------------
@@ -156,7 +168,7 @@ export async function build() {
     // sharing a directory with another (a day's lecture and its homework)
     // ships its own and no more.
     for (const sh of ch.shaders.values())
-      cpSync(sh.dir, path.join(DIST, ch.slug, sh.rel), { recursive: true });
+      cpSync(sh.dir, path.join(DIST, ch.slug, sh.rel), { recursive: true, filter: notPrintSpec });
   }
   if (book.note) {
     const para = parseChapter(`# _\n\n${book.note}\n`).children.find((n) => n.type === "paragraph");
@@ -174,7 +186,7 @@ export async function build() {
 
   cpSync(path.join(ROOT, "site", "assets"), path.join(DIST, "assets"), { recursive: true });
   if (book.heroShader)
-    cpSync(book.heroShader.dir, path.join(DIST, book.heroShader.rel), { recursive: true });
+    cpSync(book.heroShader.dir, path.join(DIST, book.heroShader.rel), { recursive: true, filter: notPrintSpec });
 
   writeFileSync(path.join(DIST, "assets", "mathjax.css"), mathStylesheet());
 
@@ -190,35 +202,101 @@ export async function build() {
   }
   saveMathCache();
 
+  // A PDF from an earlier print build travels with the site until replaced.
+  const pdfSrc = path.join(TEX_OUT, "main.pdf");
+  if (existsSync(pdfSrc)) copyFileSync(pdfSrc, path.join(DIST, "book.pdf"));
+
   // stats.json for stevejtrettel.site. Written from what this build knows,
   // so it cannot go stale silently (see compiler/stats.js, design/book-stats.md).
   // A shader is this book's only kind of figure, and counts per embed rather
   // than per distinct source: one met twice is two figures on the page, which
   // is how the Quarto-era counter read them and what keeps the published
   // number continuous. The cover's shader is furniture, not a figure.
-  // `pages` is never claimed — there is no PDF.
+  // `pages` is claimed only by a build that actually compiled the PDF.
   const statFigures = allPages.flatMap((ch) =>
     Array.from({ length: ch.shaderCount }, (_, i) => ({ id: `${ch.slug}#${i}`, live: true }))
   );
-  writeFileSync(
-    path.join(DIST, "stats.json"),
-    JSON.stringify(
-      bookStats({ book: { ...book, chapters: allPages }, figures: statFigures, pdfPages: null }),
-      null,
-      2
-    ) + "\n"
-  );
+  const writeStats = (pdfPages) =>
+    writeFileSync(
+      path.join(DIST, "stats.json"),
+      JSON.stringify(
+        bookStats({ book: { ...book, chapters: allPages }, figures: statFigures, pdfPages }),
+        null,
+        2
+      ) + "\n"
+    );
 
   console.log(
     `${labels.size} labels · ${book.chapters.length} chapters → dist/ in ${(performance.now() - t0).toFixed(0)}ms`
   );
+
+  if (!pdf) {
+    writeStats(null);
+    return;
+  }
+
+  // --- print: stills → LaTeX → PDF ----------------------------------------
+
+  const jobs = [];
+  if (book.heroShader) jobs.push({ id: "hero", dir: book.heroShader.dir });
+  for (const ch of allPages)
+    for (const [name, sh] of ch.shaders) jobs.push({ id: stillId(ch, name), dir: sh.dir });
+  const captured = await captureStills(ROOT, jobs);
+
+  mkdirSync(path.join(TEX_OUT, "figures"), { recursive: true });
+  // Stills are copied beside the .tex under their id; the emitter includes
+  // them by that relative path. A failed capture is carried as {error} and
+  // printed as a placeholder, so one broken shader cannot stop the book.
+  const place = (id, c) =>
+    c.stills.map((f, i) => {
+      const rel = `figures/${id}-${i + 1}${path.extname(f)}`;
+      copyFileSync(f, path.join(TEX_OUT, rel));
+      return rel;
+    });
+  const failed = [];
+  for (const ch of allPages) {
+    ch.stills = new Map();
+    for (const name of ch.shaders.keys()) {
+      const id = stillId(ch, name);
+      const c = captured.get(id);
+      if (c.error) {
+        failed.push(`${ch.file}: shader "${name}": ${c.error}`);
+        ch.stills.set(id, { error: c.error });
+      } else ch.stills.set(id, { files: place(id, c) });
+    }
+  }
+  let hero = null;
+  if (book.heroShader) {
+    const c = captured.get("hero");
+    if (c.error) failed.push(`book.yml: shader: ${book.shader}: ${c.error}`);
+    else hero = place("hero", c)[0];
+  }
+
+  writeFileSync(path.join(TEX_OUT, "main.tex"), emitMain(book, hero));
+  for (const ch of allPages) writeFileSync(path.join(TEX_OUT, `${texName(ch)}.tex`), emitChapter(ch, book));
+
+  console.log("compiling PDF (latexmk, xelatex)...");
+  try {
+    execFileSync("latexmk", ["-xelatex", "-interaction=nonstopmode", "-halt-on-error", "main.tex"], {
+      cwd: TEX_OUT,
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+  } catch {
+    throw new BuildError(["main.tex failed to compile — see latex/build/main.log"]);
+  }
+  copyFileSync(pdfSrc, path.join(DIST, "book.pdf"));
+  writeStats(pdfPageCount(pdfSrc));
+
+  if (failed.length)
+    console.log(`${failed.length} still${failed.length === 1 ? "" : "s"} not captured (placeholders printed):\n` + failed.map((f) => `  ✗ ${f}`).join("\n"));
+  console.log(`PDF at latex/build/main.pdf (and dist/book.pdf)`);
 }
 
 // --- CLI -------------------------------------------------------------------
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    await build();
+    await build({ pdf: process.argv.includes("--pdf") });
   } catch (e) {
     console.error("build failed:\n" + (e instanceof BuildError ? e.message : e.stack));
     process.exit(1);

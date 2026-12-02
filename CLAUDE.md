@@ -6,6 +6,8 @@ Ported off Quarto in August 2026 onto the markdown compiler shared with
 
     npm run dev      watch + rebuild + livereload
     npm run build    dist/
+    npm run pdf      dist/, then shader stills → LaTeX → latex/build/main.pdf
+    npm run contact  contact sheets of every captured still, for review
     npm run deploy   build, then netlify deploy --prod (refuses a dirty tree)
 
 ## Structure
@@ -14,8 +16,13 @@ Ported off Quarto in August 2026 onto the markdown compiler shared with
 - `book/intro.md` — the page "Begin reading" opens to
 - `book/cirm/`, `book/ihp/`, `book/3d/` — one directory per course, sources plus assets
 - `book/shaders/hero/` — the cover shader
-- `compiler/` — markdown → `dist/` (parse → resolve → highlight → emit)
+- `compiler/` — markdown → `dist/` (parse → resolve → highlight → emit);
+  `emit-latex.js` is the print side of the same tree
+- `latex/preamble/preamble.tex` — the print design, hand-authored;
+  `latex/build/` is generated (gitignored)
 - `site/` — page shells (`layout.js`), dev loop (`dev.js`), assets
+- `tools/capture.mjs` — photographs each shader for print (see below)
+- `tools/contact-sheet.mjs` — lays the stills out for checking by eye
 - `tools/from-quarto.mjs` — the one-time port script, kept for reference
 - `EXTRA/` — unpublished pages: code listings, solutions, unfinished chapters
 
@@ -33,6 +40,7 @@ label, URL and grouping lives in `book.yml`.
 | `label:` on a chapter | short nav name; the page keeps its own heading |
 | `sub: true` | hangs under the entry above it (a day's homework) |
 | `shader:` | the cover's picture, from `book/shaders/` |
+| `print: {blurb}` | the PDF's cover line, where the web blurb's promise of live examples cannot hold |
 
 A chapter whose `#` heading carries `{.unnumbered}` is front matter: it keeps
 its place and takes no number. A part holding one such chapter renders as a
@@ -52,18 +60,36 @@ bare link with no heading and nothing to fold.
   the build writes `dist/_redirects` for the old `.html` forms. Renaming a
   source directory never changes a URL — `file:` and `slug:` are independent.
 
-## Deliberately absent
+## The print edition
 
-The sibling books' print pipeline (LaTeX, `aux-check`) and captured-figure
-system (`:::figure`, `:::demo`, `tools/capture.mjs`, `embed.js`) were removed
-rather than carried dormant — this book is web-only and a shader is its only
-kind of figure. calc3 holds the master copy if any of it is wanted back.
+`npm run pdf` is opt-in and slow (a browser window opens for a few minutes
+on a cold cache; LaTeX takes another minute). The web build and the dev
+loop never touch it. It was added in September 2026 for a tenure-case PDF:
+do-it-now quality, redo-it-later structure.
 
-Theorem environments, proofs, crossrefs and numbered equations are kept: they
-are authoring mechanisms this book may yet use, not machinery for a removed
-output. `compiler/stats.js` stays byte-compatible with the sibling books on
-purpose (one line differs — front matter is not a chapter — and belongs
-upstream), so `pdfPageCount` is portability, not dead code.
+- Every `::shader` embed becomes a still, captured by `tools/capture.mjs`
+  in a real (headed, GPU) Chromium through a virtual clock: single-pass
+  shaders are photographed at `iTime = 2.5`, multi-pass ones as three
+  stills after 60, 240 and 480 frames. A `print.json` beside a shader's
+  `image.glsl` overrides that — `time`, `frames`, `mouse`, `drag`, `size`;
+  the file's header documents each. It never ships with the site.
+- Stills cache in `.cache/stills/` keyed on the shader directory's
+  contents; a failed capture prints a marked placeholder and is listed at
+  the end of the build rather than stopping it.
+- Print numbering is LaTeX's own and matches the site by construction
+  (chapters restart per part, unnumbered chapters take no number). There
+  is no aux check, because the book has no labels yet; lift calc3's if
+  that changes.
+- Under each still, faintly: the shader's name and a link to the live
+  page (`url:` in `book.yml`). Standalone pages close the book as
+  unnumbered back matter.
+- Code is coloured from the same Shiki tokens as the site (`\HL` runs in
+  a fancyvrb `Highlighting` environment); callouts are tcolorboxes in the
+  site's colours; GFM tables are `xltabular` with a wrapping last column.
+
+The sibling books' `:::figure` / `:::demo` captured-figure system is still
+absent: a shader is this book's only kind of figure, and the still harness
+above is its whole print form.
 
 ## The shader sandbox
 

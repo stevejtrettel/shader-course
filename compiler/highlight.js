@@ -12,6 +12,11 @@
  * each code block, and stamps the HTML onto `node.data.html`, which
  * emit-html.js then uses in place of a bare <pre>.
  *
+ * The print edition colours its code from the same tokens (highlightLatex):
+ * Shiki's light theme, written as \HL{hex}{text} runs inside a fancyvrb
+ * Verbatim whose commandchars make only backslash and braces special. So a
+ * listing reads identically on the page and on paper.
+ *
  * A fenced block in an unknown (or missing) language falls back to plain
  * text rather than failing the build — an unlabelled block is a writing
  * slip, not a reason to stop.
@@ -45,4 +50,32 @@ export function highlightBook(chapters) {
       if (node.type !== "code") return;
       node.data = { ...node.data, html: highlight(node.value, node.lang ?? "text") };
     });
+}
+
+/**
+ * One code string → the body of a `Highlighting` Verbatim environment
+ * (latex/preamble/preamble.tex): one line per source line, each token as
+ * \HL{RRGGBB}{text}. Verbatim keeps every other character literal, so only
+ * the three command characters are escaped in token text.
+ */
+export function highlightLatex(code, lang) {
+  const language = LANGS.includes(lang) ? lang : "text";
+  const { tokens, fg } = highlighter.codeToTokens(code, { lang: language, theme: THEMES.light });
+  const base = hex(fg);
+  return tokens
+    .map((line) =>
+      line
+        .map((t) => {
+          const text = t.content.replace(/[\\{}]/g, (c) => (c === "\\" ? "\\textbackslash{}" : `\\${c}`));
+          const color = hex(t.color) ?? base;
+          return color === base || /^\s*$/.test(t.content) ? text : `\\HL{${color}}{${text}}`;
+        })
+        .join("")
+    )
+    .join("\n");
+}
+
+function hex(color) {
+  const m = /^#([0-9a-fA-F]{6})/.exec(color ?? "");
+  return m ? m[1].toUpperCase() : null;
 }

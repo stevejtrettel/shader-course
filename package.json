@@ -5,7 +5,9 @@
   "scripts": {
     "build": "node compiler/build.js",
     "dev": "node site/dev.js",
-    "deploy": "node tools/deploy.mjs"
+    "deploy": "node tools/deploy.mjs",
+    "pdf": "node compiler/build.js --pdf",
+    "contact": "node tools/contact-sheet.mjs"
   },
   "dependencies": {
     "mathjax": "^4.1.3",
@@ -19,5 +21,8 @@
     "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0",
     "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
   }
 }

@@ -1,0 +1,311 @@
+% ============================================================================
+% The book's print design. Hand-authored; everything derived from the
+% environment registry (theorem declarations) and book.yml (parts, chapter
+% order, the cover's words) is generated into main.tex by the compiler and
+% does NOT live here.
+%
+% Descended from ode-book's preamble — the same engine (XeLaTeX + memoir),
+% the same faces (EB Garamond text with Garamond-Math, Plex Sans heads,
+% JetBrains Mono code), the same page. What is this book's own: the still
+% environments that stand in for the live shaders, the callouts, and code
+% coloured from the site's own highlighter.
+%
+%   \BookTrim     "letter" (wide-margin course notes, current) | "sixbynine"
+% ============================================================================
+
+\providecommand*\BookTrim{letter}
+
+% ---- fonts -----------------------------------------------------------------
+
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{unicode-math}
+
+\setmainfont{EBGaramond-Regular.otf}[
+  BoldFont = EBGaramond-Bold.otf,
+  ItalicFont = EBGaramond-Italic.otf,
+  BoldItalicFont = EBGaramond-BoldItalic.otf,
+]
+\setmathfont{Garamond-Math.otf}
+\setsansfont{IBMPlexSans-Regular.otf}[
+  BoldFont = IBMPlexSans-SemiBold.otf,
+  ItalicFont = IBMPlexSans-Italic.otf,
+]
+% Not MatchLowercase: Garamond's x-height is small enough that matched mono
+% reads as tiny in prose and in listings both.
+\setmonofont{JetBrainsMono-Regular.otf}[Scale=0.88]
+
+\newfontfamily\plexsemibold{IBMPlexSans-SemiBold.otf}
+\newfontfamily\plexmedium{IBMPlexSans-Medium.otf}
+
+\usepackage{microtype}
+\linespread{1.08}
+
+% Plex has no small caps: kickers are tracked full caps (content must be
+% uppercase — use \MakeUppercase where marks supply mixed case).
+\newcommand\headfont{\plexsemibold}
+\newcommand\kickerfont{\plexmedium\addfontfeatures{LetterSpace=14}}
+
+\usepackage{xcolor}
+\definecolor{inkfaint}{gray}{0.45} % kickers, numbers, notes — the only "color" in the prose
+
+% Prose symbols the text face lacks are drawn from the math font.
+\usepackage{newunicodechar}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{∞}{\ensuremath{\infty}}
+\newunicodechar{≈}{\ensuremath{\approx}}
+\newunicodechar{≤}{\ensuremath{\leq}}
+\newunicodechar{≥}{\ensuremath{\geq}}
+% Dingbats and UI glyphs neither text nor math face carries.
+\newfontfamily\symbolfont{DejaVuSans.ttf}[Scale=MatchLowercase]
+\newunicodechar{✓}{{\symbolfont ✓}}
+\newunicodechar{⏮}{{\symbolfont \rule[-0.05ex]{0.09em}{1.25ex}\kern0.12em◀}}
+
+% ---- page geometry ---------------------------------------------------------
+
+\def\trimletter{letter}
+\ifx\BookTrim\trimletter
+  \setstocksize{11in}{8.5in}
+  \settrimmedsize{11in}{8.5in}{*}
+  \settypeblocksize{8.5in}{5.3in}{*}
+  \setlrmargins{*}{*}{1}
+  \setulmargins{*}{*}{1.4}
+\else
+  \setstocksize{9in}{6in}
+  \settrimmedsize{9in}{6in}{*}
+  \settypeblocksize{7.1in}{4.35in}{*}
+  \setlrmargins{*}{*}{1}
+  \setulmargins{*}{*}{1}
+\fi
+\checkandfixthelayout
+
+\maxsecnumdepth{subsection}
+\setsecnumdepth{subsection}
+\settocdepth{section}
+
+% Pictures sit in the text where the live shader sits on the page, so pages
+% end where they end: stretching the text to a flush bottom around a
+% picture that would not fit reads worse than a short page.
+\raggedbottom
+
+% ---- chapter & section heads ----------------------------------------------
+
+\makechapterstyle{book}{%
+  \setlength{\beforechapskip}{4.2\baselineskip}
+  \setlength{\midchapskip}{1.2\baselineskip}
+  \setlength{\afterchapskip}{2.6\baselineskip}
+  \renewcommand*{\chapnamefont}{\kickerfont\small\color{inkfaint}}
+  \renewcommand*{\chapnumfont}{\kickerfont\small\color{inkfaint}}
+  \renewcommand*{\printchaptername}{\chapnamefont\MakeUppercase{\chaptername}}
+  \renewcommand*{\chaptitlefont}{\normalfont\normalcolor\headfont\fontsize{27}{32}\selectfont}
+  \renewcommand*{\printchapternum}{\chapnumfont\thechapter}
+}
+\chapterstyle{book}
+
+% Part pages: the cover's language — kicker, large title, generous emptiness.
+% Each part is a course, and carries the course's occasion as a subtitle
+% under the title: the emitter issues \BookPart{title}{subtitle}, which also
+% restarts the chapter count, as the site's per-part numbering does.
+\renewcommand*{\partnamefont}{\kickerfont\small\color{inkfaint}}
+\renewcommand*{\partnumfont}{\kickerfont\small\color{inkfaint}}
+\renewcommand*{\printpartname}{\partnamefont\MakeUppercase{\partname}}
+\renewcommand*{\parttitlefont}{\normalfont\normalcolor\headfont\fontsize{27}{32}\selectfont}
+\renewcommand*{\beforepartskip}{\null\vskip 2.2in}
+\renewcommand*{\midpartskip}{\par\vskip 1.2\baselineskip}
+
+\newcommand*\BookPartSubtitleText{}
+\newcommand\BookPart[2]{\gdef\BookPartSubtitleText{#2}\part{#1}\setcounter{chapter}{0}}
+\renewcommand*{\afterpartskip}{%
+  \ifx\BookPartSubtitleText\empty\else
+    \par\vskip 1.1\baselineskip
+    {\centering\kickerfont\footnotesize\color{inkfaint}\MakeUppercase{\BookPartSubtitleText}\par}%
+    \gdef\BookPartSubtitleText{}%
+  \fi
+  \vfil}
+
+\setsecheadstyle{\headfont\Large}
+\setsubsecheadstyle{\headfont\large}
+\setsubsubsecheadstyle{\headfont\normalsize}
+\setsecnumformat{{\color{inkfaint}\csname the#1\endcsname}\quad}
+\setbeforesecskip{-2.2\baselineskip}
+\setaftersecskip{0.9\baselineskip}
+\setbeforesubsecskip{-1.6\baselineskip}
+\setaftersubsecskip{0.7\baselineskip}
+\setbeforesubsubsecskip{-1.2\baselineskip}
+\setaftersubsubsecskip{0.5\baselineskip}
+
+% ---- running heads & folios ------------------------------------------------
+
+\makepagestyle{bookpages}
+\makeevenhead{bookpages}{{\plexmedium\small\thepage}}{\kickerfont\footnotesize\color{inkfaint}\MakeUppercase{\leftmark}}{}
+\makeoddhead{bookpages}{}{\kickerfont\footnotesize\color{inkfaint}\MakeUppercase{\rightmark}}{{\plexmedium\small\thepage}}
+\makepsmarks{bookpages}{%
+  \createmark{chapter}{left}{nonumber}{}{}
+  \createmark{section}{right}{shownumber}{}{.\ }
+}
+\pagestyle{bookpages}
+\makeevenfoot{plain}{}{{\plexmedium\small\thepage}}{}
+\makeoddfoot{plain}{}{{\plexmedium\small\thepage}}{}
+
+% ---- rhythm & paragraph quality ---------------------------------------------
+
+\clubpenalty=10000 \widowpenalty=10000
+\midsloppy
+
+\makeatletter
+\g@addto@macro\normalsize{%
+  \setlength\abovedisplayskip{0.75\baselineskip plus 2pt minus 2pt}%
+  \setlength\belowdisplayskip{0.75\baselineskip plus 2pt minus 2pt}%
+  \setlength\abovedisplayshortskip{0.4\baselineskip plus 2pt}%
+  \setlength\belowdisplayshortskip{0.5\baselineskip plus 2pt}%
+}
+\makeatother
+
+% A `---` in the source: a short centred rule between the movements of a page.
+\newcommand\ThematicBreak{%
+  \par\addvspace{0.9\baselineskip}%
+  \noindent\hfil{\color{inkfaint}\rule[0.4ex]{3em}{0.4pt}}\hfil\par
+  \addvspace{0.9\baselineskip}}
+
+% ---- table of contents -------------------------------------------------------
+
+\renewcommand{\cftpartfont}{\kickerfont\small\color{inkfaint}}
+\renewcommand{\cftpartpagefont}{\plexmedium\small}
+\renewcommand{\cftchapterfont}{\headfont}
+\renewcommand{\cftchapterpagefont}{\plexmedium}
+\renewcommand{\cftchapterleader}{\hfill}
+\renewcommand{\cftsectionfont}{\normalfont}
+\renewcommand{\cftsectionpagefont}{\normalfont}
+\renewcommand{\cftsectionleader}{\hfill}
+\setlength{\cftbeforechapterskip}{0.9\baselineskip}
+% Room for three-digit folios in Plex, which is wider than the default allows.
+\setpnumwidth{2.4em}
+\setrmarg{3.4em}
+
+% ---- theorem styles ---------------------------------------------------------
+% Kept for the registry's environments, which this book has not yet used in
+% earnest: upright bodies, run-in head in the heading face.
+
+\newcommand\thmheadfont{\headfont\normalsize}
+\newtheoremstyle{bookplain}%
+  {0.9\baselineskip}{0.9\baselineskip}%
+  {\upshape}{0pt}%
+  {\thmheadfont}{.}{0.6em}%
+  {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{inkfaint}(#3)}}}
+\newtheoremstyle{bookdefinition}%
+  {0.9\baselineskip}{0.9\baselineskip}%
+  {\upshape}{0pt}%
+  {\thmheadfont}{.}{0.6em}%
+  {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{inkfaint}(#3)}}}
+\newtheoremstyle{bookremark}%
+  {0.9\baselineskip}{0.9\baselineskip}%
+  {\upshape}{0pt}%
+  {\thmheadfont}{.}{0.6em}%
+  {\thmname{#1}\thmnumber{ #2}\thmnote{ {\normalfont\color{inkfaint}(#3)}}}
+
+\renewcommand\qedsymbol{\rule[0.02em]{0.45em}{0.45em}}
+
+% ---- callouts ---------------------------------------------------------------
+% The site's four asides, in its own colours: a tinted panel with a bar down
+% the left, the title in the heading face. \begin{callout}{kind}{Title}.
+
+\usepackage[many]{tcolorbox}
+\definecolor{calloutbg}{HTML}{F3F1EC}
+\definecolor{calloutnote}{HTML}{317EAB}
+\definecolor{callouttip}{HTML}{4E8A5C}
+\definecolor{calloutwarning}{HTML}{B3922D}
+\definecolor{calloutimportant}{HTML}{B5563F}
+\newtcolorbox{callout}[2]{%
+  enhanced, breakable,
+  colback=calloutbg, frame hidden, boxrule=0pt, arc=2pt,
+  left=1em, right=1em, top=0.7em, bottom=0.7em,
+  borderline west={2.5pt}{0pt}{callout#1},
+  before skip=0.9\baselineskip, after skip=0.9\baselineskip,
+  before upper={{\headfont\small #2\par}\vspace{0.35\baselineskip}},
+}
+
+% ---- code -------------------------------------------------------------------
+% Listings arrive from the compiler already coloured — \HL{hex}{text} runs
+% from the site's highlighter (compiler/highlight.js) — inside a Verbatim
+% whose only special characters are backslash and braces. A faint rule down
+% the left is the whole frame; long lines wrap.
+
+\usepackage{fvextra}
+\definecolor{coderule}{HTML}{CFCBC3}
+\newcommand\HL[2]{\textcolor[HTML]{#1}{#2}}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{%
+  commandchars=\\\{\},
+  fontsize=\footnotesize,
+  breaklines=true, breakanywhere=false, breakindent=2em, breaksymbolleft={},
+  frame=leftline, framerule=0.6pt, rulecolor=\color{coderule}, framesep=0.9em,
+  xleftmargin=0.4em,
+  baselinestretch=1.05,
+}
+\fvset{formatcom=\color[HTML]{393A34}}
+
+% ---- tables -----------------------------------------------------------------
+
+\usepackage{booktabs}
+\usepackage{xltabular}
+\newcommand\TableHead[1]{{\headfont\footnotesize #1}}
+\newcommand\BookTableSetup{%
+  \small\setlength{\tabcolsep}{0.55em}\renewcommand{\arraystretch}{1.15}}
+
+% ---- shader stills ----------------------------------------------------------
+% Where the page runs a shader, the book shows a still of it (or a row of
+% stills, a simulation at successive moments), and under it, faintly, the
+% shader's name and a link to the page where it runs.
+
+\usepackage{graphicx}
+\usepackage{ulem}\normalem
+\newlength\ShaderStillWidth
+\setlength\ShaderStillWidth{0.5\textwidth}
+
+\newcommand\ShaderCaption[2]{% #1 name, #2 url
+  {\footnotesize\color{inkfaint}\texttt{#1}\quad
+   {\kickerfont\scriptsize\href{#2}{INTERACTIVE ONLINE}}}}
+
+% Picture and caption share one minipage, so a page break can never part them.
+\newenvironment{shaderstill}[2]{%
+  \par\addvspace{1.1\baselineskip}%
+  \def\ShaderStillName{#1}\def\ShaderStillURL{#2}%
+  \begin{center}\begin{minipage}{\linewidth}\centering\setlength{\parskip}{0pt}%
+}{%
+  \par\vspace{0.3\baselineskip}%
+  \ShaderCaption{\ShaderStillName}{\ShaderStillURL}\par
+  \end{minipage}\end{center}\addvspace{0.7\baselineskip}}
+
+% A capture that failed: a marked box in the still's place, never silence.
+\newcommand\ShaderMissing[2]{%
+  \par\addvspace{1.1\baselineskip}%
+  \begin{center}
+    \fbox{\parbox[c][0.45\ShaderStillWidth][c]{\dimexpr\ShaderStillWidth-2\fboxsep\relax}{%
+      \centering\color{inkfaint}\texttt{#1}\\[0.3em]\footnotesize(still not captured)}}\par
+    \vspace{0.3\baselineskip}\ShaderCaption{#1}{#2}\par
+  \end{center}\addvspace{0.7\baselineskip}}
+
+% ---- title page -------------------------------------------------------------
+
+\newcommand\BookTitlePage{%
+  \begin{titlingpage}
+    \centering
+    \vspace*{0.9in}
+    {\kickerfont\small\color{inkfaint}LECTURE NOTES\par}
+    \vspace{1.4\baselineskip}
+    {\headfont\fontsize{34}{40}\selectfont \BookTitle\par}
+    \vspace{1.1\baselineskip}
+    {\kickerfont\small \BookAuthor\par}
+    \vspace{0.6in}
+    \ifx\BookHero\empty\else\includegraphics[width=0.92\textwidth]{\BookHero}\fi
+    \vspace{0.6in}
+    {\color{inkfaint}\parbox{4.3in}{\centering\BookBlurb}\par}
+    \vfill
+  \end{titlingpage}
+}
+
+% ---- cross-referencing (loaded last, as they must be) ----------------------
+
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink]{cleveref}
+% Chapters restart in every part, so their anchors carry the part too.
+\renewcommand\theHchapter{\thepart.\arabic{chapter}}

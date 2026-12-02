@@ -1,9 +1,18 @@
 title: Shader Programming
 author: Steve Trettel
+url: https://shaders.stevejtrettel.site
 blurb: "Notes and courses on GPU shader programming for mathematical
   illustration — rendering fractals, implicit surfaces, tilings, and
   simulations, with every example live and editable in the page."
 pdf: false
+
+# The print edition's cover line: the web blurb promises live examples, which
+# paper cannot keep, so the PDF says where they run instead.
+print:
+  blurb: "Notes and courses on GPU shader programming for mathematical
+    illustration — rendering fractals, implicit surfaces, tilings, and
+    simulations. Every example in these pages runs live, and can be edited
+    in place, at shaders.stevejtrettel.site."
 
 # The cover's one picture, in book/shaders/.
 shader: hero
